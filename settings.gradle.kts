@@ -16,3 +16,10 @@ dependencyResolutionManagement {
 
 rootProject.name = "EasemobDemo"
 include(":app")
+
+// 本地组合构建直接集成同级目录的 easemob-uikit-Android5.x
+includeBuild("../easemob-uikit-Android5.x") {
+    dependencySubstitution {
+        substitute(module("io.github.easemobcommunity:emkit")).using(project(":emkit"))
+    }
+}
