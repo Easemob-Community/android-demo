@@ -2,6 +2,15 @@
 
 本文件记录环信 UIKit 5.x Android Demo（`android-demo`）的版本迭代历史。
 
+## [0.2.1] - 2026-12-20
+
+- **修改人**：dujiepeng
+- **修改时间**：2026-12-20
+- **修改版本**：`0.2.1`
+- **修改内容**：
+  1. 升级 `io.github.easemobcommunity:emkit` 依赖至 `0.2.1`，同步迭代 `versionCode = 3`、`versionName = "0.2.1"`。
+  2. 在真实 Android 模拟器（`emulator-5556` + 本地 `server-demo`）上完成全量真实交互与 7 类消息（文本、图片 `image.jpg`、语音 `voice.mp3`、视频 `video.mp4`、文件 `README.md`、位置、名片）真实上传发送验证并全部通过。
+
 ## [0.2.0] - 2026-12-20
 
 - **修改人**：dujiepeng
