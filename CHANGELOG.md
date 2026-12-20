@@ -2,6 +2,22 @@
 
 本文件记录环信 UIKit 5.x Android Demo（`android-demo`）的版本迭代历史。
 
+## [0.2.0] - 2026-12-20
+
+- **修改人**：dujiepeng
+- **修改时间**：2026-12-20
+- **修改版本**：`0.2.0`
+- **修改内容**：
+  1. **升级依赖至 `emkit:0.2.0`**：全面对齐父仓库设计稿翡翠绿视觉规范与三 Tab 主框架。
+  2. **标准登录/注册页（`DemoAuthScreen.kt`，对齐设计稿 `01` & `01b`）**：
+     - 实现翡翠绿品牌标「环」、左对齐标题、「登录 | 注册」分段切换、用户名与密码（带显隐切换）；
+     - 新增「保持登录状态」持久化（`DemoSessionStore`，基于 `SharedPreferences`），支持冷启动自动恢复登录；
+     - 注册模式补齐确认密码、选填昵称与「注册并登录」一键闭环，对接 `server-demo`（`http://10.0.2.2:3000`）。
+  3. **新增「我的」个人资料页（`DemoProfileScreen.kt`）**：
+     - 注入 `EmKitHomeScreen` 第三 Tab，展示头像、昵称、环信 ID 与个人签名；
+     - 支持在线编辑昵称与个人签名（对接 `GET/PATCH /api/me`）以及带二次确认弹窗的退出登录。
+  4. **接入真模糊搜索加好友**：在 `DemoApplication` 覆盖 `Ops.contactSearchUser`，对接 `server-demo` `GET /api/users/search`；在 `AndroidManifest.xml` 为 `MainActivity` 启用 `adjustResize` 软键盘避让。
+
 ## [0.1.0] - 2026-12-20
 
 - **修改人**：Android 端主程

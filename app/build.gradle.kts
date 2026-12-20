@@ -12,8 +12,8 @@ android {
         applicationId = "com.easemob.demo"
         minSdk = 21
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     buildTypes {
@@ -41,7 +41,7 @@ dependencies {
     // 环信 5.x SDK（由宿主直接引入）
     implementation("io.hyphenate:hyphenate-chat:5.2.1")
     // 环信 UIKit 5.x（通过 settings.gradle.kts includeBuild 本地集成）
-    implementation("io.github.easemobcommunity:emkit:0.1.0")
+    implementation("io.github.easemobcommunity:emkit:0.2.0")
 
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.compose.ui:ui")
