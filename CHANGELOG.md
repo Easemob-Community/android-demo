@@ -2,6 +2,17 @@
 
 本文件记录环信 UIKit 5.x Android Demo（`android-demo`）的版本迭代历史。
 
+## [0.2.2] - 2026-12-20
+
+- **修改人**：dujiepeng
+- **修改时间**：2026-12-20
+- **修改版本**：`0.2.2`
+- **修改内容**：
+  1. **位置地图卡片扩展点示范（`DemoApplication.kt`）**：
+     - 注册位置消息 `beforeSend` / `afterReceive` 中间件，自动写入或兜底补齐 `http://10.0.2.2:3000/api/mock-map?lat=...&lng=...&name=...` 至 `ext["thumbnailUrl"]`；
+     - 注册 `MessageTypeIds.LOCATION` 全局自定义消息渲染器（`DemoLocationMapCard`），收发双向统一呈现微信风纯白圆角位置地图卡片并异步缓存加载地图 PNG，同时覆盖 `Ops.locationView` 展示位置坐标反馈。
+  2. **升级 UIKit 依赖与版本号**：升级 `io.github.easemobcommunity:emkit` 至 `0.2.2`，同步迭代 `versionCode = 4`、`versionName = "0.2.2"`。
+
 ## [0.2.1] - 2026-12-20
 
 - **修改人**：dujiepeng

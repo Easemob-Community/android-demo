@@ -1,16 +1,60 @@
 package com.easemob.demo
 
 import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.LruCache
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.hyphenate.chat.EMClient
 import com.hyphenate.chat.EMOptions
 import io.github.easemobcommunity.emkit.catalog.ContactSearchUserInput
 import io.github.easemobcommunity.emkit.catalog.ContactSearchUserOutput
+import io.github.easemobcommunity.emkit.catalog.EventNames
+import io.github.easemobcommunity.emkit.catalog.FeedbackPayload
+import io.github.easemobcommunity.emkit.catalog.Location
+import io.github.easemobcommunity.emkit.catalog.LocationViewInput
+import io.github.easemobcommunity.emkit.catalog.MessageType
+import io.github.easemobcommunity.emkit.catalog.MessageTypeIds
 import io.github.easemobcommunity.emkit.catalog.Ops
 import io.github.easemobcommunity.emkit.catalog.User
 import io.github.easemobcommunity.emkit.core.EmKit
 import io.github.easemobcommunity.emkit.sdk.DataLayer
 import io.github.easemobcommunity.emkit.sdk.EmKitSdk
 import io.github.easemobcommunity.emkit.sdk.KitConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.util.Locale
 
 /**
  * Demo 宿主 Application。
@@ -65,6 +109,50 @@ class DemoApplication : Application() {
                 ContactSearchUserOutput(items = users)
             }
         }
+
+        // 4. 位置消息扩展点示范：通过 beforeSend/afterReceive 写入 ext.thumbnailUrl，并用自定义位置地图卡片统一渲染
+        EmKit.addBeforeSendMiddleware { message ->
+            if (message.type != MessageType.LOCATION || message.location == null) return@addBeforeSendMiddleware message
+            val loc = message.location!!
+            if (!message.ext["thumbnailUrl"].isNullOrBlank()) return@addBeforeSendMiddleware message
+            message.copy(ext = message.ext + ("thumbnailUrl" to buildMockMapThumbnailUrl(loc)))
+        }
+
+        EmKit.addAfterReceiveMiddleware { message ->
+            if (message.type != MessageType.LOCATION || message.location == null) return@addAfterReceiveMiddleware message
+            val loc = message.location!!
+            if (!message.ext["thumbnailUrl"].isNullOrBlank()) return@addAfterReceiveMiddleware message
+            message.copy(ext = message.ext + ("thumbnailUrl" to buildMockMapThumbnailUrl(loc)))
+        }
+
+        EmKit.registerMessageRenderer(MessageTypeIds.LOCATION) { message ->
+            val loc = message.location
+            if (loc != null) {
+                val thumbUrl = message.ext["thumbnailUrl"]?.takeIf { it.isNotBlank() }
+                    ?: buildMockMapThumbnailUrl(loc)
+                DemoLocationMapCard(
+                    title = loc.name ?: "示例位置",
+                    address = loc.address ?: String.format(Locale.US, "%.4f, %.4f", loc.latitude, loc.longitude),
+                    thumbnailUrl = thumbUrl
+                )
+            }
+        }
+
+        EmKit.override(Ops.locationView) { input: LocationViewInput, _ ->
+            val loc = input.location
+            val summary = buildString {
+                append(loc.name ?: "位置")
+                if (!loc.address.isNullOrBlank()) append(" · ${loc.address}")
+                append(String.format(Locale.US, " (%.4f, %.4f)", loc.latitude, loc.longitude))
+            }
+            EmKit.emitEvent(EventNames.FEEDBACK, FeedbackPayload("info", summary))
+        }
+    }
+
+    /** 拼接本地 server-demo 地图缩略图 URL（Android 模拟器使用 10.0.2.2 访问宿主机） */
+    private fun buildMockMapThumbnailUrl(loc: Location): String {
+        val encodedName = URLEncoder.encode(loc.name ?: "位置", "UTF-8")
+        return "${EasemobConfig.SERVER_BASE}/api/mock-map?lat=${loc.latitude}&lng=${loc.longitude}&name=$encodedName"
     }
 
     /**
@@ -81,5 +169,93 @@ class DemoApplication : Application() {
         val loginRes = DemoApiClient.login(userId, EasemobConfig.DEFAULT_PASSWORD)
         DemoSessionStore.saveLogin(loginRes, rememberMe = false)
         return loginRes.token
+    }
+}
+
+/** 位置地图缩略图内存缓存（避免聊天列表滚动重复拉取） */
+private val DemoMapBitmapCache = LruCache<String, Bitmap>(24)
+
+/**
+ * 自定义位置消息地图卡片（发送方与接收方统一渲染）：
+ * 上方名称 + 地址单行截断，下方加载 `ext["thumbnailUrl"]` 地图 PNG。
+ */
+@Composable
+private fun DemoLocationMapCard(
+    title: String,
+    address: String,
+    thumbnailUrl: String
+) {
+    var mapBitmap by remember(thumbnailUrl) { mutableStateOf(DemoMapBitmapCache.get(thumbnailUrl)) }
+
+    LaunchedEffect(thumbnailUrl) {
+        if (mapBitmap != null) return@LaunchedEffect
+        val loaded = withContext(Dispatchers.IO) {
+            try {
+                val conn = (URL(thumbnailUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 6_000
+                    readTimeout = 6_000
+                    instanceFollowRedirects = true
+                }
+                conn.inputStream.use { stream ->
+                    BitmapFactory.decodeStream(stream)
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+        if (loaded != null) {
+            DemoMapBitmapCache.put(thumbnailUrl, loaded)
+            mapBitmap = loaded
+        }
+    }
+
+    Surface(
+        color = Color.White,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(0.8.dp, Color(0xFFE4E9E7)),
+        modifier = Modifier.width(230.dp)
+    ) {
+        Column {
+            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
+                Text(
+                    text = title,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF16201E),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = address,
+                    fontSize = 11.5.sp,
+                    color = Color(0xFF7E8C88),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(110.dp)
+                    .background(Color(0xFFEDF3F1)),
+                contentAlignment = Alignment.Center
+            ) {
+                if (mapBitmap != null) {
+                    Image(
+                        bitmap = mapBitmap!!.asImageBitmap(),
+                        contentDescription = title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Text(
+                        text = "地图预览加载中",
+                        fontSize = 11.5.sp,
+                        color = Color(0xFF7E8C88)
+                    )
+                }
+            }
+        }
     }
 }
