@@ -2,6 +2,17 @@
 
 本文件记录环信 UIKit 5.x Android Demo（`android-demo`）的版本迭代历史。
 
+## [0.2.5] - 2026-12-20
+
+- **修改人**：dujiepeng
+- **修改时间**：2026-12-20
+- **修改版本**：`0.2.5`
+- **修改内容**：
+  1. **开启环信 5.2.1 联系人与群组自动数据同步（`DemoApplication.kt`）**：
+     - 初始化 `EMOptions` 时显式配置 `setDataSyncType(EnumSet.of(CONVERSATIONS, CONTACTS, JOINED_GROUPS))`，确保新设备首次登录或清空本地缓存后自动从服务端同步全量好友与已加入群组。
+  2. **升级 UIKit 依赖与版本号（`app/build.gradle.kts`）**：
+     - 升级 `io.github.easemobcommunity:emkit` 依赖至 `0.2.5`，同步迭代 `versionCode = 7`、`versionName = "0.2.5"`，接入通讯录同步完成自动刷新与环信服务端好友昵称/头像批量拉取能力。
+
 ## [0.2.4] - 2026-12-20
 
 - **修改人**：dujiepeng

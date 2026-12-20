@@ -54,6 +54,7 @@ import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.EnumSet
 import java.util.Locale
 
 /**
@@ -71,11 +72,18 @@ class DemoApplication : Application() {
         // 0. 初始化持久化会话存储
         DemoSessionStore.init(this)
 
-        // 1. 初始化环信 SDK（显式赋值局部变量避免 Kotlin apply 作用域遮蔽）
+        // 1. 初始化环信 SDK（显式赋值局部变量避免 Kotlin apply 作用域遮蔽，并开启会话/联系人/群组自动同步）
         val key = EasemobConfig.APP_KEY
         val options = EMOptions().apply {
             setAppKey(key)
             setIncludeSendMessageInMessageListener(false)
+            setDataSyncType(
+                EnumSet.of(
+                    EMOptions.EMDataSyncType.CONVERSATIONS,
+                    EMOptions.EMDataSyncType.CONTACTS,
+                    EMOptions.EMDataSyncType.JOINED_GROUPS
+                )
+            )
         }
         EMClient.getInstance().init(this, options)
 
